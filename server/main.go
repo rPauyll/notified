@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -34,7 +35,7 @@ const usage = `Notified - clean notifications from your own server, with buttons
 
 Settings (environment):
   NOTIFIED_URL       address phones use, e.g. https://notified.example.com
-  NOTIFIED_DATA      folder for the database          (default /data)
+  NOTIFIED_DATA      folder for the database and config  (default /var/lib/notified, on Windows %AppData%\Notified, in Docker /data)
   NOTIFIED_CONFIG    apps and buttons                 (default /config/notified.yaml, else one is made in the data folder)
   NOTIFIED_MANAGER, NOTIFIED_TOKEN    for "notified worker": the manager's address and this worker's token
   NOTIFIED_LISTEN, NOTIFIED_APPS_LISTEN    (default :8080 and :8081)
@@ -47,23 +48,46 @@ func env(k, def string) string {
 	return def
 }
 
+// defaultData is where a plain install keeps its files. The Docker image sets NOTIFIED_DATA=/data instead.
+func defaultData() string {
+	if runtime.GOOS == "windows" {
+		if dir, err := os.UserConfigDir(); err == nil {
+			return filepath.Join(dir, "Notified")
+		}
+	}
+	return "/var/lib/notified"
+}
+
 func main() {
 	log.SetFlags(log.LstdFlags | log.LUTC)
 	flag.Usage = func() { fmt.Print(usage) }
 	flag.Parse()
 	if err := run(flag.Arg(0), flag.Arg(1)); err != nil {
 		fmt.Fprintln(os.Stderr, "notified:", err)
+		if runtime.GOOS == "windows" && flag.NArg() == 0 { // started with a double-click: keep the window open
+			fmt.Fprintln(os.Stderr, "Press Enter to close.")
+			fmt.Scanln()
+		}
 		os.Exit(1)
 	}
 }
 
 func run(cmd, arg string) error {
-	data := env("NOTIFIED_DATA", "/data")
+	data := env("NOTIFIED_DATA", defaultData())
+	if cmd != "help" && cmd != "health" {
+		if err := os.MkdirAll(data, 0o700); err != nil {
+			return fmt.Errorf("can't make the data folder: %w", err)
+		}
+	}
 	cfgPath := ""
+	mounted := "/config/notified.yaml" // the folder people mount in Docker
+	if runtime.GOOS == "windows" {
+		mounted = "" // there it would mean C:\config, which any user of the PC can make
+	}
 	switch cmd {
 	case "", "all", "worker", "check":
 		var err error
-		if cfgPath, err = FindConfig(os.Getenv("NOTIFIED_CONFIG"), "/config/notified.yaml", data); err != nil {
+		if cfgPath, err = FindConfig(os.Getenv("NOTIFIED_CONFIG"), mounted, data); err != nil {
 			return fmt.Errorf("no config file, and can't make one: %w", err)
 		}
 		log.Printf("apps and buttons: %s", cfgPath)

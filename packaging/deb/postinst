@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  id notified >/dev/null 2>&1 || useradd --system --user-group --home-dir /var/lib/notified --shell /usr/sbin/nologin notified
+  if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    systemctl enable notified
+    systemctl restart notified
+  fi
+fi

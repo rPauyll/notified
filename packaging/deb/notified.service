@@ -1,0 +1,15 @@
+[Unit]
+Description=Notified
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=notified
+StateDirectory=notified
+StateDirectoryMode=0700
+ExecStart=/usr/bin/notified
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

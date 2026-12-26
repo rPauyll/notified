@@ -14,6 +14,7 @@ COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=build /out/notified /usr/local/bin/notified
 COPY --from=build --chown=1000:1000 /out/data /data
 COPY --from=build /out/config /config
+ENV NOTIFIED_DATA=/data
 USER 1000:1000
 VOLUME /data
 EXPOSE 8080 8081

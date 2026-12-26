@@ -70,8 +70,10 @@ func FindConfig(set, mounted, data string) (string, error) {
 	if set != "" {
 		return set, nil
 	}
-	if _, err := os.Stat(mounted); err == nil {
-		return mounted, nil
+	if mounted != "" {
+		if _, err := os.Stat(mounted); err == nil {
+			return mounted, nil
+		}
 	}
 	path := filepath.Join(data, "notified.yaml")
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {

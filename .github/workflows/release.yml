@@ -1,0 +1,81 @@
+# A tag like v1.1.0 builds the Windows and Linux downloads, installs and tries them, and publishes them with the Android app.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go vet ./... && go test -race ./...
+        working-directory: server
+      - name: Windows and Linux
+        run: |
+          mkdir out
+          cd server
+          export CGO_ENABLED=0
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../out/notified.exe .
+          for a in amd64 arm64; do
+            GOOS=linux GOARCH=$a go build -trimpath -ldflags="-s -w" -o ../bin-$a .
+            ../packaging/deb/build.sh ../bin-$a $a "${GITHUB_REF_NAME#v}" ../out/notified_$a.deb
+          done
+      - name: Android app (built and signed by the author's own store)
+        run: |
+          repo=https://apps.rpauyll.com/repo
+          curl -fsS $repo/index-v1.json | jq -r '.packages["com.rpauyll.notified"] | max_by(.versionCode) | "\(.apkName) \(.hash)"' > apk
+          read -r name hash < apk
+          curl -fsS -o out/notified.apk "$repo/$name"
+          echo "$hash  out/notified.apk" | sha256sum -c
+          # signed by exactly one key, and it is the author's
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs out/notified.apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u > certs
+          [ "$(cat certs)" = 7819abcd44e6187a9280d7c3444992e445c3c05447ba9fbbc4e03ba4ff2e9f72 ]
+      - run: cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: {name: out, path: out}
+  try-linux:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: {name: out}
+      - run: |
+          sudo apt-get install -y ./notified_amd64.deb
+          sleep 3
+          sudo -u notified notified pair http://192.0.2.10:8080
+          KEY=$(sudo sed -n 's/^ *key: //p' /var/lib/notified/notified.yaml | head -1)
+          curl -fsS http://localhost:8081/send -H "Authorization: Bearer $KEY" -d '{"title": "Hello"}'
+          sudo systemctl restart notified && sleep 2 && systemctl is-active notified
+  try-windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: {name: out}
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Start-Process .\notified.exe
+          Start-Sleep 5
+          .\notified.exe pair http://192.0.2.10:8080
+          if ($LASTEXITCODE) { exit 1 }
+          $key = (Select-String "$env:AppData\Notified\notified.yaml" -Pattern '^ *key: (.+)$').Matches[0].Groups[1].Value
+          Invoke-RestMethod http://localhost:8081/send -Method Post -Headers @{Authorization = "Bearer $key"} -Body '{"title": "Hello"}'
+  publish:
+    needs: [try-linux, try-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: {name: out, path: out}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Notified ${GITHUB_REF_NAME#v}" --generate-notes
