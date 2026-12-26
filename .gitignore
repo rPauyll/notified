@@ -1,0 +1,37 @@
+# Secrets and your own settings
+.env
+.env.*
+!.env.example
+config/*
+!config/notified.example.yaml
+hack/server.env
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+keystore.properties
+
+# Data
+*.db
+*.db-shm
+*.db-wal
+/data/
+
+# Built files
+.gradle/
+.kotlin/
+build/
+*.apk
+*.aab
+/server/notified
+compose.test.yml
+
+# This computer only
+local.properties
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.claude/
+CLAUDE.local.md

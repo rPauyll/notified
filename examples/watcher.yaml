@@ -1,0 +1,12 @@
+# /etc/notified.yaml on the machine that is watched
+apps:
+  watcher:
+    name: Media server
+    key: ${KEY}
+    actions:
+      restart:
+        label: Restart it
+        working: "Restarting…"
+        done: Restarted
+        timeout: 25s
+        command: [systemctl, restart, jellyfin]     # written out on purpose: this runs as root

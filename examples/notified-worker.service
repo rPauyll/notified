@@ -1,0 +1,17 @@
+# /etc/systemd/system/notified-worker.service
+[Unit]
+Description=Notified worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# NOTIFIED_MANAGER, NOTIFIED_TOKEN and KEY
+EnvironmentFile=/etc/notified.env
+Environment=NOTIFIED_CONFIG=/etc/notified.yaml NOTIFIED_DATA=/var/lib/notified NOTIFIED_APPS_LISTEN=127.0.0.1:8081
+StateDirectory=notified
+ExecStart=/usr/local/bin/notified worker
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

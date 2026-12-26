@@ -1,0 +1,15 @@
+apps:
+  media:
+    name: Media server
+    key: ${DEMO_KEY}
+    actions:
+      restart: {label: Restart it, working: "Restarting…", done: Restarted, keep_open: true, http: {url: "http://demo-app:9000/restart/{{service}}"}}
+      reboot: {label: Restart the server, style: danger, confirm: "Restart the whole server?", done: Restarting, http: {url: "http://demo-app:9000/reboot"}}
+  backup:
+    name: Backups
+    key: ${DEMO_KEY2}
+    actions:
+      retry: {label: Try again, done: "Backup started", http: {url: "http://demo-app:9000/backup"}}
+  disks:
+    name: Disks
+    key: ${DEMO_KEY3}

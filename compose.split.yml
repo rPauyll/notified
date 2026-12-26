@@ -1,0 +1,24 @@
+# The two halves apart. Run "manager" on the machine phones can reach, "worker" next to your apps (one or many).
+# The worker calls the manager, never the other way round, so nothing has to be opened towards your apps.
+services:
+  manager:
+    image: ghcr.io/rpauyll/notified:latest
+    command: manager
+    restart: unless-stopped
+    environment:
+      NOTIFIED_URL: ${NOTIFIED_URL}
+    ports: ["8080:8080"]
+    volumes: ["manager:/data"]
+    profiles: [manager]
+
+  worker:
+    image: ghcr.io/rpauyll/notified:latest
+    command: worker
+    restart: unless-stopped
+    env_file: .env # NOTIFIED_MANAGER, NOTIFIED_TOKEN and your apps' keys
+    ports: ["8081:8081"]
+    volumes: ["worker:/data", "./config:/config:ro"]
+    profiles: [worker]
+volumes:
+  manager:
+  worker:

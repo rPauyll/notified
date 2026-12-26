@@ -1,0 +1,26 @@
+# Which apps may send, and what their buttons do. Nothing outside this file can ever be run.
+# Check it with: docker compose run --rm notified check
+apps:
+  media:
+    name: Media server           # shown on the phone
+    key: ${MEDIA_KEY}            # from .env
+    actions:
+      restart:
+        label: Restart it
+        working: "Restarting…"
+        done: Restarted
+        keep_open: true          # the other buttons stay after this one
+        http: {url: "http://media.example.com/restart/{{service}}"}   # {{service}} comes with each message
+      reboot:
+        label: Restart the server
+        style: danger
+        confirm: "Restart the whole server?"
+        done: Restarting
+        expires: 30m             # the button stops working after this long (default 2h)
+        timeout: 20s             # how long to wait for an answer (default 15s, at most 25s)
+        http:
+          method: POST
+          url: http://media.example.com/reboot
+          headers: {Authorization: "Bearer ${MEDIA_KEY}"}
+      # A program instead of a web call (it must exist where the worker runs; no shell is involved):
+      # lights: {label: Lights off, command: [/usr/local/bin/lights, "off"]}
