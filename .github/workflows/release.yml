@@ -26,13 +26,12 @@ jobs:
             GOOS=linux GOARCH=$a go build -trimpath -ldflags="-s -w" -o ../bin-$a .
             ../packaging/deb/build.sh ../bin-$a $a "${GITHUB_REF_NAME#v}" ../out/notified_$a.deb
           done
-      - name: Android app (built and signed by the author's own store)
+      # The author's build server signs the app; the newest signed copy lies on the branch "apk".
+      - name: Android app
         run: |
-          repo=https://apps.rpauyll.com/repo
-          curl -fsS $repo/index-v1.json | jq -r '.packages["com.rpauyll.notified"] | max_by(.versionCode) | "\(.apkName) \(.hash)"' > apk
-          read -r name hash < apk
-          curl -fsS -o out/notified.apk "$repo/$name"
-          echo "$hash  out/notified.apk" | sha256sum -c
+          set -o pipefail
+          git fetch --depth 1 origin apk
+          git show FETCH_HEAD:notified.apk > out/notified.apk
           # signed by exactly one key, and it is the author's
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$signer" verify --print-certs out/notified.apk | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u > certs
